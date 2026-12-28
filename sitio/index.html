@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Tablero</title>
+<link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+<header>
+  <div class="contenedor">
+    <h1 id="titulo"></h1>
+    <p id="subtitulo" class="sub"></p>
+    <p id="meta" class="meta"></p>
+    <nav>
+      <button class="pest activa" data-v="resumen">Resumen</button>
+      <button class="pest" data-v="plan">Plan de acción</button>
+      <button class="pest" data-v="calidad">Calidad de datos</button>
+      <button class="pest" data-v="construccion">Cómo se construyó</button>
+    </nav>
+  </div>
+</header>
+<main class="contenedor">
+  <section id="resumen" class="vista activa">
+    <p id="respuesta" class="respuesta"></p>
+    <div id="kpis" class="kpis"></div>
+    <h2 class="sec">Estado por día</h2>
+    <p class="ayuda">Elija un día para verlo en detalle.</p>
+    <div id="franja" class="franja"></div>
+    <div class="filtros" id="filtros">
+      <label>Día <select id="f-dia"></select></label>
+      <label>Desde <select id="f-desde"></select></label>
+      <label>Hasta <select id="f-hasta"></select></label>
+      <button id="f-limpiar" type="button">Ver todo</button>
+    </div>
+    <div id="seleccion" class="seleccion" aria-live="polite"></div>
+    <div id="principal" class="graficas"></div>
+    <h2 class="sec">Qué encontramos</h2>
+    <div id="hallazgos" class="hallazgos"></div>
+    <h2 class="sec">Detalle del período completo</h2>
+    <div id="graficas" class="graficas"></div>
+  </section>
+  <section id="plan" class="vista"><h2>Plan de acción</h2><div id="tabla-plan"></div></section>
+  <section id="calidad" class="vista"><h2>Calidad de datos</h2><p id="resumen-calidad"></p><h3>Limpieza, paso por paso</h3><div id="tabla-pasos"></div><h3>Perfil de las columnas originales</h3><div id="tabla-columnas"></div></section>
+  <section id="construccion" class="vista"><h2>Cómo se construyó</h2><h3>Arquitectura</h3><ol id="arquitectura"></ol><h3>Uso de inteligencia artificial</h3><ul id="ia"></ul></section>
+</main>
+<footer class="contenedor"><p id="pie"></p></footer>
+<button id="chat-abrir" type="button" aria-controls="chat" aria-expanded="false" hidden>Preguntar a los datos</button>
+<aside id="chat" aria-label="Asistente de datos" hidden>
+  <div class="chat-cab"><h2>Asistente de datos</h2><button id="chat-cerrar" type="button">Cerrar</button></div>
+  <div id="chat-mensajes" role="log" aria-live="polite"></div>
+  <form id="chat-forma">
+    <textarea id="chat-campo" maxlength="500" rows="1" placeholder="Escriba su pregunta" aria-label="Su pregunta"></textarea>
+    <button id="chat-enviar">Enviar</button>
+  </form>
+</aside>
+<script src="vendor/chart.umd.js"></script>
+<script src="datos.js"></script>
+<script src="app.js"></script>
+<script src="chat.js"></script>
+</body>
+</html>

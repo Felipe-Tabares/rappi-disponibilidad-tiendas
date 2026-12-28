@@ -1,0 +1,19 @@
+# Nunca al repositorio
+infra/*.pem
+infra/.terraform/
+infra/terraform.tfstate*
+infra/terraform.tfvars
+.secretos/
+datos/
+*.env
+.DS_Store
+__pycache__/
+node_modules/
+infra/known_hosts
+
+# Trabajo interno y permisos de la cuenta
+GUION-DE-TRABAJO.md
+entregables/
+infra/iam/
+infra/plan.bin
+herramientas/exportar_prompts.py

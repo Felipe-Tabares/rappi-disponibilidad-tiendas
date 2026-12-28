@@ -1,0 +1,26 @@
+# HTTPS automático (Let's Encrypt), solo TLS 1.3 y con intercambio de llaves postcuántico primero.
+{$DOMINIO} {
+	tls {
+		protocols tls1.3
+		curves x25519mlkem768 x25519
+	}
+	encode zstd gzip
+
+	handle /salud {
+		respond "ok" 200
+	}
+	handle /api/* {
+		reverse_proxy api:8000
+	}
+	handle {
+		root * /srv/sitio
+		file_server
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Robots-Tag "noindex, nofollow"
+	}
+}
