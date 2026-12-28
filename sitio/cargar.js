@@ -47,7 +47,7 @@
 
   async function procesar(lista) {
     const archivos = [...lista].filter((f) => /\.csv$/i.test(f.name)), previa = $("previa");
-    if (grafico) { grafico.destroy(); grafico = null; }
+    if (grafico) { grafico.dispose(); grafico = null; }
     if (!archivos.length) { previa.innerHTML = `<p class="aviso">Elija archivos que terminen en .csv. Si tiene un ZIP, descomprímalo primero.</p>`; return; }
     if (archivos.length > 1000 || archivos.reduce((a, f) => a + f.size, 0) > 6e7) { previa.innerHTML = `<p class="aviso">Son demasiados archivos. Cargue un mes a la vez (máximo 1.000 archivos o 60 MB).</p>`; return; }
     previa.innerHTML = `<p>Revisando ${num(archivos.length)} archivos…</p>`;
@@ -69,13 +69,14 @@
       dato("Mediciones", num(val.size), `${num(repetidas)} repetidas quitadas`) + dato("Días", r.dias, `${r.completos} completos`) +
       dato("Pico", num(r.T.reduce((a, t) => Math.max(a, val.get(t)), 0)), "tiendas visibles") + dato("Caídas prolongadas", r.caidas.length, "misma regla del tablero") + `</div>` +
       (r.caidas.length ? `<div class="tarjeta"><table><thead><tr><th scope="col">Día</th><th scope="col">Desde</th><th scope="col">Hasta</th><th scope="col">Minutos</th><th scope="col">Caída máxima</th></tr></thead><tbody>${r.caidas.map((c) => `<tr><td>${fecha(c.ini, fmt)}</td><td>${fecha(c.ini, hora)}</td><td>${fecha(c.fin, hora)}</td><td>${c.n * 5}</td><td>${(c.min * 100).toLocaleString("es-CO", { maximumFractionDigits: 1 })} %</td></tr>`).join("")}</tbody></table></div>` : "") +
-      `<div class="grafica"><h4>Tiendas visibles frente a lo esperado</h4><div class="lienzo"><canvas role="img" aria-label="Vista previa de tiendas visibles frente a lo esperado"></canvas></div><p class="nota">Para publicar este mes de forma permanente se ejecuta el ETL con sus archivos y se revisan los hallazgos.</p></div>`;
-    const et = [], a = [], b = [];
-    r.serie.forEach((p, i) => { if (i && p.t - r.serie[i - 1].t > 6e5) { et.push(""); a.push(null); b.push(null); } et.push(fecha(p.t, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false })); a.push(p.v); b.push(p.e); });
-    grafico = new Chart(previa.querySelector("canvas"), { type: "line", data: { labels: et, datasets: [
-      { label: "Tiendas visibles", data: a, borderColor: "#1f3a5f", borderWidth: 2, pointRadius: 0 },
-      { label: "Esperado", data: b, borderColor: "#777", borderDash: [6, 4], borderWidth: 2, pointRadius: 0 }] },
-      options: { animation: false, responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false }, plugins: { legend: { position: "bottom" } }, scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 12 } }, y: { beginAtZero: true, ticks: { callback: (v) => (v / 1e6).toLocaleString("es-CO") + " M" } } } } });
+      `<div class="grafica"><h3>Tiendas visibles frente a lo esperado</h3><div class="lienzo l-serie"></div><p class="nota">Para publicar este mes de forma permanente se ejecuta el ETL con sus archivos y se revisan los hallazgos.</p><button id="bajar" type="button" class="boton">Descargar datos limpios</button></div>`;
+    grafico = Graficas.crear(previa.querySelector(".lienzo"), "Vista previa de tiendas visibles frente a lo esperado");
+    Graficas.serie(grafico, r.serie.map((p) => ({ t: p.t, v: p.v, e: p.e })), r.caidas.map((c) => ({ tipo: "Prolongada", ini: c.ini, fin: c.fin, min: c.n * 5, pct: Math.round(c.min * 1000) / 10 })), r.dias === 1);
+    $("bajar").addEventListener("click", () => {
+      const f = r.T.map((t) => `${new Date(t).toISOString().slice(0, 19).replace("T", " ")},${val.get(t)},${val.get(t) === 0}`);
+      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["momento,tiendas_visibles,artefacto_robot\n" + f.join("\n") + "\n"], { type: "text/csv" }));
+      a.download = `mediciones-limpias-${meses.join("_")}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    });
   }
   window.procesarCSV = procesar;
   $("archivos").addEventListener("change", (e) => { procesar(e.target.files); });

@@ -3,7 +3,7 @@
 Tablero y chatbot sobre el monitoreo de tiendas visibles en la app, del 1 al 11 de febrero de 2026.
 Solución de **Andrés Felipe Tabares Benavides** a la prueba técnica *AI-Powered Dashboard* de Rappi Makers 2026.
 
-**Ver en línea: https://datos.qoralabs.co**
+**Ver en línea: https://datos.qoralabs.co** · [Presentación en PDF](presentacion/Presentacion-Disponibilidad-de-Tiendas.pdf)
 
 ![Tablero](docs/img/tablero.png)
 
@@ -36,6 +36,7 @@ Los datos muestran **cuándo** bajó, no **por qué**. La causa pudo estar en la
 | [`etl/`](etl) | Lee los 201 CSV, limpia, crea la base y genera los datos del tablero |
 | [`sitio/`](sitio) | Tablero y chat (HTML, CSS y JavaScript, sin framework) |
 | [`api/`](api) | Backend del chatbot (FastAPI y DuckDB) |
+| [`presentacion/`](presentacion) | Láminas de la presentación |
 | [`pruebas/`](pruebas) | Auditoría de los datos, seguridad del SQL y examen del chatbot |
 | [`infra/`](infra) | Servidor en AWS con Terraform |
 | [`servidor/`](servidor) | Docker Compose y Caddy (HTTPS) |

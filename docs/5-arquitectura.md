@@ -16,6 +16,7 @@ flowchart LR
 | Decisión | Por qué |
 |---|---|
 | Tablero estático sin framework | Carga rápido y sigue funcionando aunque falle el chatbot |
+| Apache ECharts | Motor de gráficas de código abierto, con zoom, zonas marcadas y mapa de calor |
 | DuckDB | Base analítica en un solo archivo. Para 67.141 filas no hace falta un servidor de base de datos |
 | AWS en lugar de Vercel, Netlify o Railway | El enunciado los menciona como opciones y ya tengo experiencia en AWS |
 | Terraform | El servidor se puede recrear o borrar por completo desde el código |

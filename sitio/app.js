@@ -44,62 +44,32 @@
   $("ia").innerHTML = D.construccion.ia.map((p) => `<li>${esc(p)}</li>`).join("");
 
   // Gráficas
-  const paleta = ["#1f3a5f", "#7a5ea8", "#3d8b7d", "#8a6fb0", "#d4a017", "#5b7c99", "#a0a0a0"];
-  Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
-  Chart.defaults.color = "#333";
-  const cont = $("graficas");
-  let graficaSerie = null;
+  const nodo = {};
   D.graficas.forEach((g) => {
     const caja = document.createElement("div");
-    caja.className = "grafica" + (g.id === "serie" || g.tipo === "tabla" ? " ancha" : "");
-    if (g.tipo === "tabla") {
-      const celda = (v) => (typeof v === "number" ? `<td class="num">${num(v, Number.isInteger(v) ? 0 : 1)}</td>` : `<td>${esc(v)}</td>`);
-      caja.innerHTML = `<h4>${esc(g.titulo)}</h4><div class="desliza"><table><thead><tr>${g.columnas.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${g.filas.map((f) => `<tr>${f.map(celda).join("")}</tr>`).join("")}</tbody></table></div>${g.nota ? `<p class="nota">${esc(g.nota)}</p>` : ""}<details><summary>Ver la consulta SQL</summary><pre>${esc(g.sql)}</pre></details>`;
-      cont.appendChild(caja);
-      return; // las tablas no llevan lienzo
-    }
-    caja.innerHTML = `<h4>${esc(g.titulo)}</h4><div class="lienzo"><canvas role="img" aria-label="${esc(g.titulo + ". " + (g.nota || ""))}"></canvas></div>${g.nota ? `<p class="nota">${esc(g.nota)}</p>` : ""}<details><summary>Ver la consulta SQL</summary><pre>${esc(g.sql)}</pre></details>`;
-    (g.id === "serie" ? $("principal") : cont).appendChild(caja);
-    const horizontal = g.tipo === "barh";
-    const tipo = horizontal ? "bar" : g.tipo;
-    const dona = tipo === "doughnut" || tipo === "pie";
-    const dosEjes = g.dos_ejes === true;
-    const datasets = g.series.map((s, i) => ({
-      label: s.nombre, data: s.datos,
-      backgroundColor: dona ? paleta : paleta[i % paleta.length],
-      borderColor: dona ? "#fff" : paleta[i % paleta.length],
-      borderWidth: dona ? 2 : 2, tension: 0.25, pointRadius: g.id === "serie" ? 0 : 2, spanGaps: false,
-      ...(g.id === "serie" && i === 1 ? { borderDash: [6, 4], borderColor: "#777", backgroundColor: "#777" } : {}),
-      ...(g.id === "serie" && i === 2 ? { borderColor: "#c0231c", backgroundColor: "#c0231c", borderWidth: 4, order: -1 } : {}),
-      ...(g.id === "serie" && i === 3 ? { borderColor: "#b26a00", backgroundColor: "#b26a00", pointRadius: 5, showLine: false, order: -2 } : {}),
-      ...(g.id === "dias" ? { backgroundColor: g.etiquetas.map((e) => ((D.estados || []).find((x) => x.fecha.slice(8) === e.slice(0, 2)) || {}).estado === "Caída prolongada" ? "#c0231c" : "#8fa3b8"), borderWidth: 0 } : {}),
-      yAxisID: dosEjes && i === 1 ? "y2" : "y",
-    }));
-    const formatoEje = (v) => (g.formato === "num" && Math.abs(v) >= 1e6 ? num(v / 1e6, 1) + " M" : fmt(v, g.formato));
-    const opciones = {
-      responsive: true, interaction: { mode: tipo === "line" ? "index" : "nearest", intersect: false }, animation: false, maintainAspectRatio: false, indexAxis: horizontal ? "y" : "x",
-      plugins: {
-        legend: { display: dona || g.series.length > 1, position: "bottom", labels: { usePointStyle: true, pointStyle: "line", filter: (l) => l.text !== "" } },
-        tooltip: { filter: (c) => c.raw != null, callbacks: { label: (c) => `${c.dataset.label}: ${fmt(c.raw, dosEjes && c.datasetIndex === 1 ? "pct" : g.formato)}` } },
-      },
-      scales: dona ? {} : {
-        x: { grid: { display: horizontal }, ticks: horizontal ? { callback: formatoEje } : g.id === "serie" ? { autoSkip: false, maxRotation: 0, callback(v) {
-          const e = this.getLabelForValue(v) || "", antes = v ? this.getLabelForValue(v - 1) || "" : "";
-          if (e.length === 5) return /^(0[68]|[12][02468]):00$/.test(e) ? +e.slice(0, 2) + ":00" : null; // un solo día: cada 2 horas
-          const previo = antes || (v > 1 ? this.getLabelForValue(v - 2) : "");
-          return e && e.slice(0, 5) !== (previo || "").slice(0, 5) ? e.slice(0, 5) : null; // todos: una marca por día
-        } } : { maxTicksLimit: 14, maxRotation: 45 } },
-        y: { beginAtZero: true, grid: { display: !horizontal }, ticks: horizontal ? {} : { callback: dosEjes ? undefined : formatoEje } },
-        ...(dosEjes ? { y2: { position: "right", beginAtZero: true, grid: { display: false }, ticks: { callback: (v) => num(v, 0) + " %" } } } : {}),
-      },
-    };
-    const grafico = new Chart(caja.querySelector("canvas"), { type: tipo, data: { labels: g.etiquetas, datasets }, options: opciones });
-    if (g.id === "serie") graficaSerie = { grafico, g };
+    const esTabla = g.id === "caidas";
+    caja.className = "grafica" + (["serie", "mapa", "caidas"].includes(g.id) ? " ancha" : "");
+    const celda = (v) => (typeof v === "number" ? `<td class="num">${num(v, Number.isInteger(v) ? 0 : 1)}</td>` : `<td>${esc(v)}</td>`);
+    const cuerpo = esTabla
+      ? `<div class="desliza"><table><thead><tr>${g.columnas.map((c, i) => `<th scope="col"${typeof g.filas[0]?.[i] === "number" ? ' class="num"' : ""}>${esc(c)}</th>`).join("")}</tr></thead><tbody>${g.filas.map((f) => `<tr>${f.map(celda).join("")}</tr>`).join("")}</tbody></table></div>`
+      : `<div class="lienzo l-${g.id}"></div>`;
+    caja.innerHTML = `<h3>${esc(g.titulo)}</h3>${cuerpo}${g.nota ? `<p class="nota">${esc(g.nota)}</p>` : ""}<details><summary>Ver la consulta SQL</summary><pre>${esc(g.sql)}</pre></details>`;
+    (["serie", "mapa"].includes(g.id) ? $("principal") : $("graficas")).appendChild(caja);
+    if (!esTabla) nodo[g.id] = { g, chart: Graficas.crear(caja.querySelector(".lienzo"), `${g.titulo}. ${g.nota || ""}`) };
   });
+  const aTiempo = (e) => Date.parse(e.replace(" ", "T") + "Z");
+  const eventos = D.graficas.find((g) => g.id === "caidas").filas.map((f) => {
+    const dia = f[1].slice(6, 10) + "-" + f[1].slice(3, 5) + "-" + f[1].slice(0, 2);
+    return { tipo: f[0], ini: aTiempo(dia + " " + f[1].slice(11)), fin: aTiempo(dia + " " + f[2]), min: f[3], pct: f[5] };
+  });
+  const graves = (D.estados || []).filter((e) => e.estado === "Caída prolongada").map((e) => e.fecha.slice(8));
+  Graficas.lineas(nodo.patron.chart, nodo.patron.g.etiquetas, nodo.patron.g.series);
+  Graficas.barras(nodo.dias.chart, nodo.dias.g.etiquetas, nodo.dias.g.series[0].datos, "Promedio de 3 a 5 p. m.", graves);
+  Graficas.mapa(nodo.mapa.chart, nodo.mapa.g.filas, (dia) => { $("f-dia").value = dia; $("f-dia").dispatchEvent(new Event("change")); $("franja").scrollIntoView({ behavior: "smooth" }); });
 
   // Filtros: recalculan la serie y las métricas de la selección con los datos de 5 minutos
-  if (graficaSerie) {
-    const { grafico, g } = graficaSerie;
+  {
+    const { g, chart } = nodo.serie;
     const puntos = g.etiquetas.map((e, i) => ({ dia: e.slice(0, 10), hora: +e.slice(11, 13), etiqueta: e, v: g.series.map((s) => s.datos[i]) }));
     const dias = [...new Set(puntos.map((p) => p.dia))];
     const nombreDia = (d) => new Date(d + "T12:00:00").toLocaleDateString("es-CO", { weekday: "long", day: "numeric", month: "short" });
@@ -111,16 +81,7 @@
     const aplicar = () => {
       const dia = $("f-dia").value, desde = +$("f-desde").value, hasta = +$("f-hasta").value;
       const sel = puntos.filter((p) => (!dia || p.dia === dia) && p.hora >= desde && p.hora < hasta);
-      const etiquetas = [], series = g.series.map(() => []);
-      sel.forEach((p, i) => {
-        // Un vacío entre días: no se dibuja una línea donde no hubo medición
-        if (i && new Date(p.etiqueta.replace(" ", "T")) - new Date(sel[i - 1].etiqueta.replace(" ", "T")) > 6e5) { etiquetas.push(""); series.forEach((s) => s.push(null)); }
-        etiquetas.push(dia ? p.etiqueta.slice(11) : p.etiqueta.slice(8, 10) + "-" + p.etiqueta.slice(5, 7) + " " + p.etiqueta.slice(11));
-        p.v.forEach((v, j) => series[j].push(v));
-      });
-      grafico.data.labels = etiquetas;
-      grafico.data.datasets.forEach((d, j) => (d.data = series[j]));
-      grafico.update();
+      Graficas.serie(chart, sel.map((p) => ({ t: aTiempo(p.etiqueta), v: p.v[0], e: p.v[1] })), eventos, !!dia);
       document.querySelectorAll(".dia").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.dia === dia)));
       if (!sel.length) { $("seleccion").textContent = "No hay mediciones en esa selección. El monitoreo no mide de 12:06 a 6:11 a. m."; return; }
       const max = sel.reduce((a, b) => (b.v[0] > a.v[0] ? b : a)), min = sel.reduce((a, b) => (b.v[0] < a.v[0] ? b : a));

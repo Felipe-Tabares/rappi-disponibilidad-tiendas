@@ -195,7 +195,11 @@ def indicadores(con):
                    CASE WHEN EXISTS (SELECT 1 FROM bajas_breves b WHERE s.momento < b.fin AND s.momento + INTERVAL 5 MINUTE > b.inicio) THEN s.tiendas_visibles END AS baja_breve
             FROM serie_5min s LEFT JOIN caidas c ON s.momento >= c.inicio AND s.momento < c.fin
             ORDER BY s.momento""", series_nombres=["Tiendas visibles", "Esperado (mediana del mismo tipo de día)", "Caída prolongada", "Baja breve"],
-                nota="Use el filtro de día. 'Esperado' es la mediana del mismo tramo de 5 minutos en los días completos del mismo tipo de día. El sábado no tiene línea esperada porque solo se midió uno. Donde la línea se corta no hubo medición."),
+                nota="Use el filtro de día. 'Esperado' es la mediana del mismo tramo de 5 minutos en los días completos del mismo tipo de día. El sábado no tiene línea esperada porque solo se midió uno. Donde la línea se corta no hubo medición. Mueva los controles de abajo para acercar."),
+        tabla(con, "mapa", "Dónde se sale de lo normal: día y hora", """
+            SELECT strftime(momento, '%Y-%m-%d') AS dia, hour(momento) AS hora, round(avg(desviacion) * 100, 1) AS diferencia_pct
+            FROM serie_5min WHERE hour(momento) BETWEEN 9 AND 22 GROUP BY 1, 2 ORDER BY 1, 2""", ["Día", "Hora", "Diferencia %"],
+              nota="Rojo: menos tiendas de lo esperado. Azul: más. El sábado 7 está vacío porque solo se midió uno. Toque una celda para ver ese día."),
         grafica(con, "patron", "Patrón por hora del día", "line", """
             SELECT lpad(hora::VARCHAR, 2, '0') || ':00' AS hora,
                    round(avg(tiendas_visibles) FILTER (WHERE tipo_dia='entre semana')) AS entre_semana,

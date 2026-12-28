@@ -27,7 +27,7 @@ Resultado: **67.141 mediciones**.
 
 ## Otros meses
 
-La pestaña "Cargar otro mes" analiza CSV del mismo formato en el navegador, con la misma regla de caída prolongada, sin enviarlos ni guardarlos. Con los 201 archivos de febrero da lo mismo que el ETL: 67.141 mediciones, 1.987 repetidas y la caída del 10 de febrero.
+La pestaña "Cargar otro mes" analiza CSV del mismo formato en el navegador, con la misma regla de caída prolongada, sin enviarlos ni guardarlos. Quita repetidas, marca ceros y vacíos, y permite descargar los datos limpios. No se mezcla con febrero. Con los 201 archivos de febrero da lo mismo que el ETL: 67.141 mediciones, 1.987 repetidas y la caída del 10 de febrero.
 
 Guardar un mes de forma permanente exige ejecutar el ETL y revisar los hallazgos. No se permite desde la página porque es pública y no tiene inicio de sesión.
 
