@@ -4,24 +4,33 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Tablero</title>
+<meta name="theme-color" content="#1f3a5f">
+<meta name="description" content="Tablero y asistente de datos sobre la disponibilidad de tiendas">
+<title>Disponibilidad de tiendas</title>
+<link rel="icon" href="icono.svg" type="image/svg+xml">
 <link rel="stylesheet" href="estilos.css">
 </head>
 <body>
+<a class="saltar" href="#contenido">Saltar al contenido</a>
 <header>
   <div class="contenedor">
-    <h1 id="titulo"></h1>
-    <p id="subtitulo" class="sub"></p>
-    <p id="meta" class="meta"></p>
-    <nav>
-      <button class="pest activa" data-v="resumen">Resumen</button>
-      <button class="pest" data-v="plan">Plan de acción</button>
-      <button class="pest" data-v="calidad">Calidad de datos</button>
-      <button class="pest" data-v="construccion">Cómo se construyó</button>
+    <div class="marca"><img src="icono.svg" alt="" width="40" height="40"><div><h1 id="titulo"></h1><p id="subtitulo" class="sub"></p></div></div>
+    <nav role="tablist" aria-label="Secciones">
+      <button role="tab" class="pest" data-v="general">General</button>
+      <button role="tab" class="pest activa" data-v="resumen">Febrero 2026</button>
+      <button role="tab" class="pest" data-v="cargar">Cargar otro mes</button>
+      <button role="tab" class="pest" data-v="plan">Plan de acción</button>
+      <button role="tab" class="pest" data-v="calidad">Calidad de datos</button>
+      <button role="tab" class="pest" data-v="construccion">Cómo se construyó</button>
     </nav>
   </div>
 </header>
-<main class="contenedor">
+<main class="contenedor" id="contenido" tabindex="-1">
+  <section id="general" class="vista">
+    <h2>Todos los meses</h2>
+    <p class="intro">Compara los meses cargados. Por ahora solo está febrero de 2026; cada mes nuevo agrega una fila.</p>
+    <div id="tabla-meses" class="tarjeta"></div>
+  </section>
   <section id="resumen" class="vista activa">
     <p id="respuesta" class="respuesta"></p>
     <div id="kpis" class="kpis"></div>
@@ -41,23 +50,36 @@
     <h2 class="sec">Detalle del período completo</h2>
     <div id="graficas" class="graficas"></div>
   </section>
-  <section id="plan" class="vista"><h2>Plan de acción</h2><div id="tabla-plan"></div></section>
-  <section id="calidad" class="vista"><h2>Calidad de datos</h2><p id="resumen-calidad"></p><h3>Limpieza, paso por paso</h3><div id="tabla-pasos"></div><h3>Perfil de las columnas originales</h3><div id="tabla-columnas"></div></section>
+  <section id="cargar" class="vista">
+    <h2>Cargar otro mes</h2>
+    <p class="intro">Elija los CSV exportados del monitoreo. Se revisan y analizan en su navegador con las mismas reglas del tablero. Es una vista previa: los archivos no se envían ni se guardan.</p>
+    <div id="zona" class="zona">
+      <p><strong>Arrastre los CSV aquí</strong></p>
+      <label class="boton" for="archivos">Elegir archivos</label>
+      <input id="archivos" type="file" accept=".csv,text/csv" multiple>
+      <p class="ayuda">Mismo formato de febrero: una columna por cada 10 segundos.</p>
+    </div>
+    <div id="previa" aria-live="polite"></div>
+  </section>
+  <section id="plan" class="vista"><h2>Plan de acción</h2><div id="tabla-plan" class="tarjeta"></div></section>
+  <section id="calidad" class="vista"><h2>Calidad de datos</h2><p id="resumen-calidad" class="intro"></p><h3>Limpieza, paso por paso</h3><div id="tabla-pasos" class="tarjeta"></div><h3>Perfil de los archivos originales</h3><div id="tabla-columnas" class="tarjeta"></div></section>
   <section id="construccion" class="vista"><h2>Cómo se construyó</h2><h3>Arquitectura</h3><ol id="arquitectura"></ol><h3>Uso de inteligencia artificial</h3><ul id="ia"></ul></section>
 </main>
-<footer class="contenedor"><p id="pie"></p></footer>
-<button id="chat-abrir" type="button" aria-controls="chat" aria-expanded="false" hidden>Preguntar a los datos</button>
+<footer class="contenedor"><p id="meta"></p><p id="pie"></p></footer>
+<button id="chat-abrir" type="button" aria-controls="chat" aria-expanded="false" hidden><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 5h16v11H10l-5 4v-4H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Preguntar a los datos</button>
 <aside id="chat" aria-label="Asistente de datos" hidden>
-  <div class="chat-cab"><h2>Asistente de datos</h2><button id="chat-cerrar" type="button">Cerrar</button></div>
-  <div id="chat-mensajes" role="log" aria-live="polite"></div>
+  <div class="chat-cab"><h2>Asistente de datos</h2><div><button id="chat-nuevo" type="button">Nueva</button><button id="chat-cerrar" type="button">Cerrar</button></div></div>
+  <div id="chat-mensajes" role="log" aria-live="polite" tabindex="0" aria-label="Conversación"></div>
   <form id="chat-forma">
     <textarea id="chat-campo" maxlength="500" rows="1" placeholder="Escriba su pregunta" aria-label="Su pregunta"></textarea>
     <button id="chat-enviar">Enviar</button>
   </form>
+  <p class="chat-nota">La IA puede equivocarse. Revise "Ver el cálculo".</p>
 </aside>
 <script src="vendor/chart.umd.js"></script>
 <script src="datos.js"></script>
 <script src="app.js"></script>
+<script src="cargar.js"></script>
 <script src="chat.js"></script>
 </body>
 </html>

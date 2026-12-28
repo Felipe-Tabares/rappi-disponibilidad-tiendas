@@ -25,6 +25,12 @@ Resultado: **67.141 mediciones**.
 
 [`pruebas/auditoria.py`](../pruebas/auditoria.py) vuelve a leer los CSV sin usar el código del ETL. Los 67.141 valores coinciden uno por uno con la base.
 
+## Otros meses
+
+La pestaña "Cargar otro mes" analiza CSV del mismo formato en el navegador, con la misma regla de caída prolongada, sin enviarlos ni guardarlos. Con los 201 archivos de febrero da lo mismo que el ETL: 67.141 mediciones, 1.987 repetidas y la caída del 10 de febrero.
+
+Guardar un mes de forma permanente exige ejecutar el ETL y revisar los hallazgos. No se permite desde la página porque es pública y no tiene inicio de sesión.
+
 ## Límites
 
 - Solo hay un sábado, así que no tiene con qué compararse. Los domingos son dos.

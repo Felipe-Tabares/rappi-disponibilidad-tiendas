@@ -35,7 +35,7 @@ $SSH "docker run --rm -e DOMINIO=$DOMINIO -v /opt/app/Caddyfile:/etc/caddy/Caddy
   || { echo "El Caddyfile no es válido"; exit 1; }
 
 echo "Levantando servicios..."
-$SSH "cd /opt/app && docker compose $PERFIL up -d --build --remove-orphans && docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile"
+$SSH "cd /opt/app && docker compose $PERFIL up -d --build --remove-orphans && docker compose up -d --force-recreate caddy"  # recrear: el Caddyfile montado cambia de archivo al subirlo
 
 echo "Verificando https://$DOMINIO ..."
 for _ in $(seq 1 30); do curl -fsS "https://$DOMINIO/salud" >/dev/null 2>&1 && break; sleep 3; done

@@ -26,11 +26,13 @@
   $("meta").textContent = `Fuente: ${D.fuente} · Período: ${D.periodo} · Actualizado: ${D.generado}`;
   $("pie").textContent = "Cada cifra sale de una consulta SQL sobre el almacén; la consulta se puede ver debajo de cada gráfica.";
 
+  const G = D.general;
+  $("tabla-meses").innerHTML = `<table><thead><tr>${G.columnas.map((c, i) => `<th scope="col"${i ? ' class="num"' : ""}>${esc(c)}</th>`).join("")}</tr></thead><tbody>${G.filas.map((f) => `<tr>${f.map((v, i) => (i ? `<td class="num">${num(v)}</td>` : `<th scope="row">${esc(new Date(v + "-15T12:00:00").toLocaleDateString("es-CO", { month: "long", year: "numeric" }))}</th>`)).join("")}</tr>`).join("")}</tbody></table><details><summary>Ver la consulta SQL</summary><pre>${esc(G.sql)}</pre></details>`;
   $("respuesta").textContent = D.respuesta || "";
   const CLASE = { "Caída prolongada": "grave", "Baja breve": "breve", "Día bajo": "bajo", Normal: "normal" };
   $("franja").innerHTML = (D.estados || []).map((e) => `<button type="button" class="dia ${CLASE[e.estado] || "neutro"}" data-dia="${e.fecha}" aria-pressed="false"><b>${esc(e.dia.slice(0, 3))} ${+e.fecha.slice(8)}</b><span>${esc(e.estado)}</span><small>${esc(e.detalle)}</small></button>`).join("");
   $("kpis").innerHTML = D.kpis.map((k) => `<div class="kpi"><div class="n">${esc(k.nombre)}</div><div class="v">${fmt(k.valor, k.formato)}</div><div class="d">${esc(k.detalle)}</div></div>`).join("");
-  $("hallazgos").innerHTML = (D.hallazgos || []).map((h) => `<div class="hallazgo"><b>${esc(h.titulo)}</b><span class="c">${esc(h.cifra)}</span><div>${esc(h.texto)}</div></div>`).join("");
+  $("hallazgos").innerHTML = (D.hallazgos || []).map((h) => `<div class="hallazgo"><h3>${esc(h.titulo)}</h3><span class="c">${esc(h.cifra)}</span><div>${esc(h.texto)}</div></div>`).join("");
 
   const tabla = (cols, filas) => `<table><thead><tr>${cols.map((c) => `<th>${esc(c[1])}</th>`).join("")}</tr></thead><tbody>${filas.map((f) => `<tr>${cols.map((c) => `<td class="${c[2] || ""}">${c[3] ? c[3](f[c[0]]) : esc(f[c[0]])}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
   $("tabla-plan").innerHTML = tabla([["accion", "Acción"], ["responsable", "Responsable"], ["plazo", "Plazo"], ["cifra", "Cifra que la respalda"], ["indicador", "Cómo se mide"]], D.plan || []);
@@ -56,7 +58,7 @@
       cont.appendChild(caja);
       return; // las tablas no llevan lienzo
     }
-    caja.innerHTML = `<h4>${esc(g.titulo)}</h4><div class="lienzo"><canvas></canvas></div>${g.nota ? `<p class="nota">${esc(g.nota)}</p>` : ""}<details><summary>Ver la consulta SQL</summary><pre>${esc(g.sql)}</pre></details>`;
+    caja.innerHTML = `<h4>${esc(g.titulo)}</h4><div class="lienzo"><canvas role="img" aria-label="${esc(g.titulo + ". " + (g.nota || ""))}"></canvas></div>${g.nota ? `<p class="nota">${esc(g.nota)}</p>` : ""}<details><summary>Ver la consulta SQL</summary><pre>${esc(g.sql)}</pre></details>`;
     (g.id === "serie" ? $("principal") : cont).appendChild(caja);
     const horizontal = g.tipo === "barh";
     const tipo = horizontal ? "bar" : g.tipo;
@@ -81,7 +83,12 @@
         tooltip: { filter: (c) => c.raw != null, callbacks: { label: (c) => `${c.dataset.label}: ${fmt(c.raw, dosEjes && c.datasetIndex === 1 ? "pct" : g.formato)}` } },
       },
       scales: dona ? {} : {
-        x: { grid: { display: horizontal }, ticks: horizontal ? { callback: formatoEje } : { maxTicksLimit: 14, maxRotation: 45 } },
+        x: { grid: { display: horizontal }, ticks: horizontal ? { callback: formatoEje } : g.id === "serie" ? { autoSkip: false, maxRotation: 0, callback(v) {
+          const e = this.getLabelForValue(v) || "", antes = v ? this.getLabelForValue(v - 1) || "" : "";
+          if (e.length === 5) return /^(0[68]|[12][02468]):00$/.test(e) ? +e.slice(0, 2) + ":00" : null; // un solo día: cada 2 horas
+          const previo = antes || (v > 1 ? this.getLabelForValue(v - 2) : "");
+          return e && e.slice(0, 5) !== (previo || "").slice(0, 5) ? e.slice(0, 5) : null; // todos: una marca por día
+        } } : { maxTicksLimit: 14, maxRotation: 45 } },
         y: { beginAtZero: true, grid: { display: !horizontal }, ticks: horizontal ? {} : { callback: dosEjes ? undefined : formatoEje } },
         ...(dosEjes ? { y2: { position: "right", beginAtZero: true, grid: { display: false }, ticks: { callback: (v) => num(v, 0) + " %" } } } : {}),
       },
@@ -99,6 +106,7 @@
     $("f-dia").innerHTML = `<option value="">Todos los días</option>` + dias.map((d) => `<option value="${d}">${nombreDia(d)}</option>`).join("");
     $("f-desde").innerHTML = Array.from({ length: 24 }, (_, h) => `<option value="${h}">${String(h).padStart(2, "0")}:00</option>`).join("");
     $("f-hasta").innerHTML = Array.from({ length: 24 }, (_, h) => `<option value="${h + 1}">${String(h + 1).padStart(2, "0")}:00</option>`).join("");
+    const cuando = (e) => new Date(e.replace(" ", "T")).toLocaleString("es-CO", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
     const limpiar = () => { $("f-dia").value = ""; $("f-desde").value = "0"; $("f-hasta").value = "24"; };
     const aplicar = () => {
       const dia = $("f-dia").value, desde = +$("f-desde").value, hasta = +$("f-hasta").value;
@@ -122,7 +130,7 @@
       const dato = (n, v, d) => `<div><span>${n}</span><b>${v}</b><small>${d}</small></div>`;
       $("seleccion").innerHTML =
         dato("Promedio de la selección", num(suma(0) / sel.length), "tiendas visibles") +
-        dato("Máximo", num(max.v[0]), max.etiqueta) + dato("Mínimo", num(min.v[0]), min.etiqueta) +
+        dato("Máximo", num(max.v[0]), cuando(max.etiqueta)) + dato("Mínimo", num(min.v[0]), cuando(min.etiqueta)) +
         dato("Frente a lo esperado", comparables.length ? num((suma(0, comparables) / suma(1, comparables) - 1) * 100, 1) + " %" : "Sin comparación", comparables.length ? "mismo tipo de día y hora" : "solo se midió un sábado") +
         dato("Tiempo en caída prolongada", caida + " min", caida ? "revisar con soporte" : "sin caídas prolongadas");
     };
@@ -132,9 +140,19 @@
     limpiar(); aplicar();
   }
 
-  document.querySelectorAll(".pest").forEach((b) => b.addEventListener("click", () => {
-    document.querySelectorAll(".pest").forEach((x) => x.classList.toggle("activa", x === b));
-    document.querySelectorAll(".vista").forEach((v) => v.classList.toggle("activa", v.id === b.dataset.v));
-    window.scrollTo({ top: 0 });
-  }));
+  // Pestañas: clic, flechas del teclado y enlace directo (#plan)
+  const pests = [...document.querySelectorAll(".pest")];
+  const ver = (id, foco) => {
+    pests.forEach((x) => { const si = x.dataset.v === id; x.classList.toggle("activa", si); x.setAttribute("aria-selected", si); x.tabIndex = si ? 0 : -1; if (si && foco) x.focus(); });
+    document.querySelectorAll(".vista").forEach((v) => v.classList.toggle("activa", v.id === id));
+  };
+  pests.forEach((b, i) => {
+    b.id = "p-" + b.dataset.v; b.setAttribute("aria-controls", b.dataset.v);
+    const v = $(b.dataset.v); v.setAttribute("role", "tabpanel"); v.setAttribute("aria-labelledby", b.id);
+    const ir = (x, f) => { ver(x.dataset.v, f); history.replaceState(null, "", "#" + x.dataset.v); window.scrollTo({ top: 0 }); };
+    b.addEventListener("click", () => ir(b));
+    b.addEventListener("keydown", (e) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); ir(pests[(i + d + pests.length) % pests.length], true); } });
+  });
+  ver(pests.some((x) => "#" + x.dataset.v === location.hash) ? location.hash.slice(1) : "resumen");
+  if (location.hash) window.addEventListener("load", () => setTimeout(() => window.scrollTo(0, 0)));
 })();

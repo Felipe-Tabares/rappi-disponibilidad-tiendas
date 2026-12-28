@@ -45,13 +45,13 @@
     ocupado = true; enviar.disabled = true; campo.value = "";
     lista.querySelector(".sugerencias")?.remove();
     burbuja("usuario", esc(texto));
-    const espera = burbuja("espera", "Consultando los datos…");
+    const espera = burbuja("espera", `Consultando los datos<span class="puntos" aria-hidden="true"><i></i><i></i><i></i></span>`);
     try {
       const r = await fetch(API + "/api/chat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ pregunta: texto, historial: historial.slice(-6) }), signal: AbortSignal.timeout(90000) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(typeof j.detail === "string" ? j.detail : "No se pudo responder. Intente de nuevo.");
       espera.remove();
-      burbuja("asistente", formato(j.respuesta) + evidencia(j.consultas));
+      burbuja("asistente", formato(j.respuesta) + evidencia(j.consultas) + (j.de_memoria ? `<small class="mem">Respuesta guardada, con los mismos datos.</small>` : ""));
       historial.push({ rol: "usuario", texto }, { rol: "asistente", texto: j.respuesta.slice(0, 3000) });
     } catch (e) {
       espera.remove();
@@ -74,6 +74,11 @@
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !panel.hidden) mostrar(false); });
   $("chat-forma").addEventListener("submit", (e) => { e.preventDefault(); preguntar(campo.value); });
   campo.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); preguntar(campo.value); } });
-  burbuja("asistente", "<p>Pregúnteme sobre la disponibilidad de tiendas del 1 al 11 de febrero de 2026. Cada respuesta incluye el cálculo que la sustenta.</p>");
-  sugerir();
+  const iniciar = () => {
+    lista.innerHTML = ""; historial.length = 0;
+    burbuja("asistente", "<p>Pregúnteme sobre la disponibilidad de tiendas del 1 al 11 de febrero de 2026. Cada respuesta incluye el cálculo que la sustenta.</p>");
+    sugerir();
+  };
+  $("chat-nuevo").addEventListener("click", () => { if (!ocupado) { iniciar(); campo.focus(); } });
+  iniciar();
 })();

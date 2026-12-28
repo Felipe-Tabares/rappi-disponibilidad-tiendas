@@ -240,10 +240,17 @@ def indicadores(con):
         {"accion": "Guardar tienda, ciudad y motivo en cada medición para saber qué tiendas caen y por qué", "responsable": "Datos y plataforma",
          "plazo": "30 días", "cifra": "Hoy solo hay un total por momento", "indicador": "% de caídas con causa identificada"},
     ]
+    general = tabla(con, "meses", "Comparación por mes", """
+        SELECT strftime(r.fecha, '%Y-%m') AS mes, count(*) AS dias_medidos, count(*) FILTER (WHERE completo) AS dias_completos,
+               median(promedio_15_17) FILTER (WHERE completo AND tipo_dia = 'entre semana')::BIGINT AS nivel_normal, max(pico) AS pico,
+               (SELECT count(*) FROM caidas c WHERE strftime(c.inicio, '%Y-%m') = strftime(r.fecha, '%Y-%m')) AS caidas_prolongadas,
+               (SELECT count(*) FROM bajas_breves b WHERE strftime(b.inicio, '%Y-%m') = strftime(r.fecha, '%Y-%m')) AS bajas_breves
+        FROM resumen_dia r GROUP BY strftime(r.fecha, '%Y-%m') ORDER BY 1""",
+        ["Mes", "Días medidos", "Días completos", "Nivel normal de la tarde", "Pico", "Caídas prolongadas", "Bajas breves"])
     periodo = " a ".join(q(con, "SELECT strftime(min(momento), '%d-%m-%Y %H:%M'), strftime(max(momento), '%d-%m-%Y %H:%M') FROM mediciones")[0])
     respuesta = (f"En 11 días hubo {n_caidas} caída prolongada y {n_breves} bajas breves que se salen de lo normal. "
                  "Las bajas de cada noche y de los domingos son graduales y parecen parte del patrón normal.")
-    return kpis, graficas, hallazgos, plan, periodo, respuesta, estados
+    return kpis, graficas, hallazgos, plan, periodo, respuesta, estados, general
 
 
 # ---------------------------------------------------------------- principal
@@ -261,13 +268,13 @@ def main():
         BASE.unlink()
     con = duckdb.connect(str(BASE))
     cargar(reg.df, con)
-    kpis, graficas, hallazgos, plan, periodo, respuesta, estados = indicadores(con)
+    kpis, graficas, hallazgos, plan, periodo, respuesta, estados, general = indicadores(con)
     datos = {
         "titulo": "Disponibilidad de tiendas: ¿patrón normal o posible falla?",
         "subtitulo": "Monitoreo sintético de tiendas visibles en la app (métrica synthetic_monitoring_visible_stores), cada 10 segundos",
         "fuente": f"{n_archivos} archivos CSV del monitoreo", "periodo": periodo,
         "generado": datetime.now().strftime("%d-%m-%Y %H:%M"),
-        "respuesta": respuesta, "estados": estados, "kpis": kpis, "graficas": graficas, "hallazgos": hallazgos, "plan": plan,
+        "general": general, "respuesta": respuesta, "estados": estados, "kpis": kpis, "graficas": graficas, "hallazgos": hallazgos, "plan": plan,
         "calidad": {"filas_crudas": reg.filas_crudas, "filas_finales": len(reg.df), "pasos": reg.pasos, "columnas": perfil},
         "construccion": {
             "arquitectura": [
@@ -279,7 +286,7 @@ def main():
                 "Prueba de sensibilidad: con umbrales de 20, 25, 30 y 40 %, la caída del 10-feb aparece siempre. Con 25 % o menos también se marcaría casi todo el lunes 2-feb, que fue un día bajo de forma gradual.",
                 "Limitación: solo hay 1 sábado (sin comparación posible) y 2 domingos; lo esperado mejora con más semanas de datos.",
                 "Pregunta abierta para el equipo: la métrica llega a 6,2 millones; falta confirmar si cuenta tiendas únicas o combinaciones de tienda y zona.",
-                "Frontend estático en AWS Amplify (desde GitHub); backend del chatbot en un servidor AWS con HTTPS postcuántico, creado con Terraform.",
+                "Tablero y backend del chatbot en un servidor de AWS creado con Terraform, con HTTPS e intercambio de claves poscuántico.",
             ],
             "ia": [
                 "Claude Code como copiloto: exploración de los datos, código del ETL, del tablero y del chatbot, y revisión de cifras.",

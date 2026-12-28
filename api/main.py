@@ -3,14 +3,15 @@ import json
 import logging
 import os
 import time
-from collections import defaultdict, deque
+import unicodedata
+from collections import OrderedDict, defaultdict, deque
 
 import httpx
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-from consultas import ConsultaRechazada, ejecutar
+from consultas import BASE, ConsultaRechazada, ejecutar
 
 URL = os.environ.get("OPENROUTER_URL", "https://openrouter.ai/api/v1/chat/completions")
 LLAVE = os.environ.get("OPENROUTER_API_KEY", "").strip()
@@ -56,6 +57,14 @@ app.add_middleware(CORSMiddleware, allow_origin_regex=os.environ.get("ORIGENES",
                    allow_methods=["GET", "POST"], allow_headers=["content-type"])
 visitas: dict[str, deque] = defaultdict(deque)
 total_dia = {"dia": "", "n": 0}
+memoria: OrderedDict[tuple, dict] = OrderedDict()   # respuestas ya calculadas
+MAX_MEMORIA = 200
+
+
+def clave(pregunta: str) -> tuple:
+    """Misma pregunta sin importar tildes, mayúsculas ni signos. Si cambia la base, cambia la clave y se recalcula."""
+    plano = "".join(c for c in unicodedata.normalize("NFD", pregunta.lower()) if c.isalnum() or c.isspace())
+    return " ".join(plano.split()), os.stat(BASE).st_mtime_ns
 
 
 class Mensaje(BaseModel):
@@ -93,9 +102,13 @@ def estado():
 async def chat(p: Pregunta, request: Request):
     if not LLAVE:
         raise HTTPException(503, "El asistente todavía no está activado.")
+    k = None if p.historial else clave(p.pregunta)   # con historial la respuesta depende de la conversación
+    if k and k in memoria:
+        memoria.move_to_end(k)
+        return {**memoria[k], "de_memoria": True}
     # Caddy agrega la IP real al final de X-Forwarded-For
     frenar(request.headers.get("x-forwarded-for", request.client.host).split(",")[-1].strip())
-    mensajes = [{"role": "system", "content": SISTEMA}]
+    mensajes = [{"role": "system", "content": [{"type": "text", "text": SISTEMA, "cache_control": {"type": "ephemeral"}}]}]
     mensajes += [{"role": "user" if m.rol == "usuario" else "assistant", "content": m.texto} for m in p.historial]
     mensajes.append({"role": "user", "content": p.pregunta})
     consultas = []
@@ -116,7 +129,12 @@ async def chat(p: Pregunta, request: Request):
                 texto = (msj.get("content") or "").strip()
                 if not texto:
                     raise HTTPException(502, "El modelo no devolvió una respuesta. Intente de nuevo.")
-                return {"respuesta": texto, "consultas": consultas}
+                salida = {"respuesta": texto, "consultas": consultas}
+                if k and consultas:
+                    memoria[k] = salida
+                    if len(memoria) > MAX_MEMORIA:
+                        memoria.popitem(last=False)
+                return salida
             mensajes.append(msj)
             for ll in llamadas:
                 try:
