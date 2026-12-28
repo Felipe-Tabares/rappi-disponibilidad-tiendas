@@ -27,4 +27,6 @@
 
 La caída del 10 de febrero aparece siempre. El 2 de febrero llegó a 29,7 %, cerca del límite, pero bajó de forma gradual y durante horas: por eso se clasifica como día bajo.
 
+Esta tabla incluye el propio día en la referencia. Si se excluye, con el límite de 30 % también aparecen el lunes 2-feb (15 minutos, 30,7 %) y el domingo 8-feb (10 minutos, 39 %, la misma baja breve). El 10 de febrero sigue siendo la única caída larga y profunda.
+
 Coincide con un festivo en México, aunque el lunes 9 también estuvo bajo (11 %). Con dos lunes no se puede saber si es el festivo o el día de la semana.

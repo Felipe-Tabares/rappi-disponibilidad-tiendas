@@ -21,6 +21,24 @@ class ConsultaRechazada(Exception):
     pass
 
 
+_candado = threading.Lock()
+_base = {"con": None, "version": None}
+
+
+def _conexion():
+    """Una sola base abierta y bloqueada; cada consulta usa su propio cursor. Se reabre si cambia el archivo."""
+    with _candado:
+        version = os.stat(BASE).st_mtime_ns
+        if _base["version"] != version:
+            if _base["con"]:
+                _base["con"].close()
+            con = duckdb.connect(BASE, read_only=True)
+            for ajuste in ("SET enable_external_access=false", "SET memory_limit='256MB'", "SET threads=2", "SET lock_configuration=true"):
+                con.execute(ajuste)
+            _base.update(con=con, version=version)
+        return _base["con"].cursor()
+
+
 def _simple(v):
     if isinstance(v, (datetime, date, time)):
         return str(v)
@@ -34,10 +52,8 @@ def _simple(v):
 def ejecutar(sql: str) -> dict:
     if len(sql) > 4000:
         raise ConsultaRechazada("La consulta es demasiado larga")
-    con = duckdb.connect(BASE, read_only=True)
+    con = _conexion()
     try:
-        for ajuste in ("SET enable_external_access=false", "SET memory_limit='256MB'", "SET threads=2", "SET lock_configuration=true"):
-            con.execute(ajuste)
         try:
             instrucciones = con.extract_statements(sql)
         except duckdb.Error as e:

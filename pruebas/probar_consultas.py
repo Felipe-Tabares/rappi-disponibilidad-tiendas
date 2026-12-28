@@ -18,4 +18,8 @@ for s in BUENAS:
 for s in MALAS:
     try: r = ejecutar(s); fallas += 1; print("FALLA, pasó:", s, r["filas"][:2])
     except ConsultaRechazada as e: print("OK rechazada", s[:55], "|", str(e).split("\n")[0][:70])
+from concurrent.futures import ThreadPoolExecutor
+with ThreadPoolExecutor(20) as ej:   # 200 consultas simultáneas
+    malas = [r for r in ej.map(lambda i: ejecutar(f"SELECT {i}, count(*) FROM mediciones")["filas"] == [[i, 67141]], range(200)) if not r]
+fallas += len(malas); print("OK    200 consultas simultáneas" if not malas else f"FALLA {len(malas)} de 200 simultáneas")
 print("TODO BIEN" if not fallas else f"{fallas} FALLAS"); sys.exit(bool(fallas))

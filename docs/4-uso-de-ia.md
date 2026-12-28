@@ -25,6 +25,7 @@ La IA escribió la mayor parte del código. Yo dirigí el trabajo:
 | La caída del 10-feb distorsionaba el promedio entre semana | Se cambió a la mediana |
 | El sábado se comparaba consigo mismo | Ahora aparece "Sin comparación" |
 | La gráfica unía con una línea los tramos sin medición | La línea se corta en los vacíos de más de 10 minutos |
+| Con varias preguntas al mismo tiempo el chatbot fallaba | Cada consulta usa su propio cursor y se agregó una prueba de 200 simultáneas |
 | El festivo parecía explicar el lunes 2-feb | El lunes 9 también fue bajo: quedó como hipótesis |
 
 **Regla de trabajo:** la IA propone, el código calcula y cada cifra se comprueba contra su consulta.

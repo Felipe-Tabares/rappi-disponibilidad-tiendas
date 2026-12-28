@@ -26,6 +26,10 @@
   const celda = (v) => (v == null ? "Sin dato" : typeof v === "number" ? v.toLocaleString("es-CO", { maximumFractionDigits: 2 }) : esc(v));
   const evidencia = (cs) => cs.map((c, i) => `<details><summary>Ver el cálculo${cs.length > 1 ? " " + (i + 1) : ""}</summary><pre>${esc(c.sql)}</pre><div class="desliza"><table><thead><tr>${c.columnas.map((x) => `<th>${esc(x)}</th>`).join("")}</tr></thead><tbody>${c.filas.map((f) => `<tr>${f.map((v) => `<td>${celda(v)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>${c.total > c.filas.length ? `<small>Se muestran ${c.filas.length} de ${c.total} filas.</small>` : ""}</details>`).join("");
 
+  const sello = (c) => !c || !c.total ? "" : c.comprobadas === c.total
+    ? `<small class="sello">✓ ${c.total === 1 ? "La cifra coincide" : `Las ${c.total} cifras de tiendas coinciden`} con la base de datos</small>`
+    : `<small class="sello revisar">${c.comprobadas} de ${c.total} cifras de tiendas coinciden con la base. Las demás las calculó o redondeó la IA: revíselas.</small>`;
+
   const burbuja = (clase, html) => {
     const d = document.createElement("div");
     d.className = "msj " + clase;
@@ -51,7 +55,7 @@
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(typeof j.detail === "string" ? j.detail : "No se pudo responder. Intente de nuevo.");
       espera.remove();
-      burbuja("asistente", formato(j.respuesta) + evidencia(j.consultas) + (j.de_memoria ? `<small class="mem">Respuesta guardada, con los mismos datos.</small>` : ""));
+      burbuja("asistente", formato(j.respuesta) + evidencia(j.consultas) + sello(j.cifras) + (j.de_memoria ? `<small class="mem">Respuesta guardada, con los mismos datos.</small>` : ""));
       historial.push({ rol: "usuario", texto }, { rol: "asistente", texto: j.respuesta.slice(0, 3000) });
     } catch (e) {
       espera.remove();

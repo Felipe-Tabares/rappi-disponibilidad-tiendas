@@ -285,9 +285,9 @@ def main():
                 f"Extracción: {n_archivos} CSV exportados del monitoreo (formato ancho) pasados a formato largo, una fila por medición.",
                 "Limpieza con registro: cada paso dice cuántas filas tocó y por qué (pestaña Calidad de datos).",
                 "Carga a DuckDB: tablas mediciones, serie_5min, resumen_dia, caidas, bajas_breves y vacios.",
-                "Lo esperado: mediana del mismo tramo de 5 minutos en los días completos del mismo tipo (entre semana, sábado, domingo).",
+                "Lo esperado: mediana del mismo tramo de 5 minutos en los días completos del mismo tipo (entre semana o domingo).",
                 "Caída prolongada: más de 30 % por debajo de lo esperado durante 10 minutos o más. Baja breve: más de 20 % bajo los minutos vecinos durante 3 minutos o más.",
-                "Prueba de sensibilidad: con umbrales de 20, 25, 30 y 40 %, la caída del 10-feb aparece siempre. Con 25 % o menos también se marcaría casi todo el lunes 2-feb, que fue un día bajo de forma gradual.",
+                "Prueba de sensibilidad: con umbrales de 20, 25, 30 y 40 %, la caída del 10-feb aparece siempre. Con 25 % o menos también se marcarían varias horas del lunes 2-feb, que fue un día bajo de forma gradual.",
                 "Limitación: solo hay 1 sábado (sin comparación posible) y 2 domingos; lo esperado mejora con más semanas de datos.",
                 "Pregunta abierta para el equipo: la métrica llega a 6,2 millones; falta confirmar si cuenta tiendas únicas o combinaciones de tienda y zona.",
                 "Tablero y backend del chatbot en un servidor de AWS creado con Terraform, con HTTPS e intercambio de claves poscuántico.",
@@ -295,7 +295,7 @@ def main():
             "ia": [
                 "Claude Code como copiloto: exploración de los datos, código del ETL, del tablero y del chatbot, y revisión de cifras.",
                 "Chatbot: el modelo traduce la pregunta a SQL de solo lectura sobre la base; el código ejecuta la consulta y la respuesta muestra el SQL usado.",
-                "Regla de trabajo: la IA propone, el código calcula y yo verifico cada cifra contra su consulta.",
+                "Regla de trabajo: la IA propone, el código calcula y cada cifra se comprueba contra su consulta.",
             ],
         },
     }

@@ -1,13 +1,16 @@
 """Chatbot del tablero: el modelo traduce la pregunta a SQL, el código la ejecuta y la respuesta muestra la consulta."""
+import asyncio
 import json
 import logging
 import os
+import re
 import time
 import unicodedata
 from collections import OrderedDict, defaultdict, deque
 
 import httpx
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -16,6 +19,7 @@ from consultas import BASE, ConsultaRechazada, ejecutar
 URL = os.environ.get("OPENROUTER_URL", "https://openrouter.ai/api/v1/chat/completions")
 LLAVE = os.environ.get("OPENROUTER_API_KEY", "").strip()
 MODELO = os.environ.get("MODELO", "anthropic/claude-sonnet-5.6")
+RESPALDO = os.environ.get("MODELO_RESPALDO", "anthropic/claude-haiku-5.5")   # OpenRouter lo usa si el principal falla
 MAX_RONDAS = 5
 POR_MINUTO = 10      # preguntas por visitante
 POR_DIA = 400        # preguntas en total: tope de gasto
@@ -53,7 +57,7 @@ HERRAMIENTA = {"type": "function", "function": {
     "parameters": {"type": "object", "properties": {"sql": {"type": "string"}}, "required": ["sql"]}}}
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
-app.add_middleware(CORSMiddleware, allow_origin_regex=os.environ.get("ORIGENES", r"https://([a-z0-9-]+\.)*amplifyapp\.com|https://([a-z0-9-]+\.)?qoralabs\.co|http://(127\.0\.0\.1|localhost):\d+"),
+app.add_middleware(CORSMiddleware, allow_origin_regex=os.environ.get("ORIGENES", r"https://datos\.qoralabs\.co|http://(127\.0\.0\.1|localhost):\d+"),
                    allow_methods=["GET", "POST"], allow_headers=["content-type"])
 visitas: dict[str, deque] = defaultdict(deque)
 total_dia = {"dia": "", "n": 0}
@@ -75,6 +79,28 @@ class Mensaje(BaseModel):
 class Pregunta(BaseModel):
     pregunta: str = Field(min_length=1, max_length=500)
     historial: list[Mensaje] = Field(default_factory=list, max_length=8)
+
+
+def comprobar_cifras(texto: str, valores: list) -> dict:
+    """Busca cada cifra con miles de la respuesta entre los valores que devolvió la base."""
+    base = {round(abs(v)) for v in valores if isinstance(v, (int, float)) and not isinstance(v, bool)}
+    cifras = {int(re.sub(r"[.,]", "", n)) for n in re.findall(r"(?<![\d.,])\d{1,3}(?:[.,]\d{3})+(?!\d)", texto)}
+    return {"total": len(cifras), "comprobadas": sum(bool({c - 1, c, c + 1} & base) for c in cifras)}
+
+
+async def preguntar_modelo(cliente: httpx.AsyncClient, cuerpo: dict) -> dict:
+    """Un reintento ante fallas pasajeras. Los errores de permiso o saldo no se reintentan."""
+    for intento in range(2):
+        try:
+            r = await cliente.post(URL, json=cuerpo, headers={"Authorization": f"Bearer {LLAVE}"})
+            r.raise_for_status()
+            return r.json()["choices"][0]["message"]
+        except (httpx.HTTPError, KeyError, IndexError, ValueError) as e:
+            codigo = getattr(getattr(e, "response", None), "status_code", None)
+            registro.error("Falla del modelo: %s (intento %d)", codigo or type(e).__name__, intento + 1)
+            if intento or codigo in (400, 401, 402, 403):
+                raise HTTPException(502, "El modelo de IA no respondió. Intente de nuevo.") from e
+            await asyncio.sleep(1)
 
 
 def frenar(ip: str):
@@ -111,25 +137,20 @@ async def chat(p: Pregunta, request: Request):
     mensajes = [{"role": "system", "content": [{"type": "text", "text": SISTEMA, "cache_control": {"type": "ephemeral"}}]}]
     mensajes += [{"role": "user" if m.rol == "usuario" else "assistant", "content": m.texto} for m in p.historial]
     mensajes.append({"role": "user", "content": p.pregunta})
-    consultas = []
+    consultas, valores, inicio = [], [], time.time()
     async with httpx.AsyncClient(timeout=60) as cliente:
         for ronda in range(MAX_RONDAS):
-            cuerpo = {"model": MODELO, "messages": mensajes, "max_tokens": 4000, "tools": [HERRAMIENTA],
+            cuerpo = {"model": MODELO, "models": [MODELO, RESPALDO], "messages": mensajes, "max_tokens": 4000, "tools": [HERRAMIENTA],
                       "tool_choice": "none" if ronda == MAX_RONDAS - 1 else "auto"}
-            try:
-                r = await cliente.post(URL, json=cuerpo, headers={"Authorization": f"Bearer {LLAVE}"})
-                r.raise_for_status()
-                msj = r.json()["choices"][0]["message"]
-            except (httpx.HTTPError, KeyError, IndexError, ValueError) as e:
-                detalle = getattr(getattr(e, "response", None), "status_code", type(e).__name__)
-                registro.error("Falla del modelo: %s", detalle)
-                raise HTTPException(502, "El modelo de IA no respondió. Intente de nuevo.") from e
+            msj = await preguntar_modelo(cliente, cuerpo)
             llamadas = msj.get("tool_calls") or []
             if not llamadas:
                 texto = (msj.get("content") or "").strip()
                 if not texto:
                     raise HTTPException(502, "El modelo no devolvió una respuesta. Intente de nuevo.")
-                salida = {"respuesta": texto, "consultas": consultas}
+                cifras = comprobar_cifras(texto, valores)
+                registro.info("chat: %.1f s, %d consultas, cifras %d/%d", time.time() - inicio, len(consultas), cifras["comprobadas"], cifras["total"])
+                salida = {"respuesta": texto, "consultas": consultas, "cifras": cifras}
                 if k and consultas:
                     memoria[k] = salida
                     if len(memoria) > MAX_MEMORIA:
@@ -139,7 +160,8 @@ async def chat(p: Pregunta, request: Request):
             for ll in llamadas:
                 try:
                     sql = json.loads(ll["function"]["arguments"])["sql"]
-                    res = ejecutar(sql)
+                    res = await run_in_threadpool(ejecutar, sql)
+                    valores += [v for f in res["filas"] for v in f]
                     consultas.append({"sql": sql, "columnas": res["columnas"], "filas": res["filas"][:20], "total": len(res["filas"])})
                     contenido = json.dumps(res, ensure_ascii=False)
                 except ConsultaRechazada as e:
